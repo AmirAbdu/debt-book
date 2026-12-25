@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Debt book">
+<meta name="theme-color" content="#146c3c">
+<title>Grocery debt book</title>
+<style>
+[hidden]{display:none!important}
+body{margin:0}
+:root{padding-top:env(safe-area-inset-top,0px)}
+/* Layout: one column; total owed and counts, search and filters, customer cards, a history view per customer, fixed action buttons. Deliberately light only: green and white. */
+:root{--bg:#f3f8f4;--card:#fff;--fg:#10261a;--muted:#54695c;--line:#d4e4d9;--green:#146c3c;--soft:#e3f2e8;--amber:#8a5a00;--amber-soft:#fff1cf;--red:#b3261e;color-scheme:light}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-text-size-adjust:100%}
+.wrap{max-width:560px;margin:0 auto;padding-block:16px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1{font-size:24px;margin:0 0 2px;color:var(--green)}
+.sub{margin:0 0 14px;color:var(--muted);font-size:14px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:50px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:600;cursor:pointer;touch-action:manipulation;padding:8px 14px}
+button:disabled{opacity:.45}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #7cc597;outline-offset:2px}
+.primary{background:var(--green);border-color:var(--green);color:#fff}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.tile{text-align:left;padding:14px 16px;border-radius:16px}
+.tile b{display:block;font-size:38px;line-height:1.1;font-variant-numeric:tabular-nums}
+.tile.un{background:var(--amber-soft);border-color:#efd58f;color:var(--amber)}
+.tile.pd{background:var(--green);border-color:var(--green);color:#fff}
+input[type=search],input[type=text],input[type=date],select{width:100%;min-width:0;min-height:52px;font-size:17px;padding:10px 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);-webkit-appearance:none;appearance:none}
+input[type=date]{display:block;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:10px 0}
+.seg button[aria-pressed=true]{background:var(--soft);border-color:var(--green);color:var(--green)}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.bar span{color:var(--muted);font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.name{font-size:19px;font-weight:700;overflow-wrap:anywhere;min-width:0}
+.badge{flex:none;font-size:13px;font-weight:700;border-radius:99px;padding:4px 10px;background:var(--amber-soft);color:var(--amber)}
+.badge.paid{background:var(--soft);color:var(--green)}
+.meta{color:var(--muted);margin:4px 0 12px;overflow-wrap:anywhere}
+.acts{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
+.acts button{padding:8px 4px}
+.danger{color:var(--red)}
+.note{text-align:center;color:var(--muted);padding:28px 12px}
+.alert{background:var(--amber-soft);color:#5c3c00;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.backup{margin-top:20px}
+.backup button{width:100%}
+.backup p{color:var(--muted);font-size:14px;margin:8px 0 0}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);padding-block:10px calc(10px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.dock button{display:block;width:100%;max-width:528px;margin:0 auto;min-height:58px;font-size:19px}
+.overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:20;background:rgba(10,35,20,.55);overflow-y:auto;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(40px + env(safe-area-inset-bottom,0px))}
+.sheet{background:var(--card);border-radius:18px;padding:18px;max-width:528px;margin:0 auto}
+.sheet h2{margin:0 0 14px;font-size:21px}
+label,.lbl{display:block;font-weight:600;margin:14px 0 6px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.sheet .two.end{margin-top:20px}
+.err{color:var(--red);min-height:1.4em;margin:10px 0 0}
+textarea{width:100%;height:220px;font:14px ui-monospace,monospace;border:1.5px solid var(--line);border-radius:12px;padding:10px;color:var(--fg);background:#fff}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom,0px));z-index:30;max-width:528px;margin:0 auto;background:var(--fg);color:#fff;border-radius:12px;padding:13px 16px;text-align:center}
+.seg button{padding:8px 2px}
+.total{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.total b{display:block;font-size:34px;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.tile b{font-size:30px}
+.cust{display:block;width:100%;text-align:left;font-weight:400;border-radius:16px;margin-bottom:10px;padding:14px}
+.cust .name,.money{display:block}
+.money{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums;margin-top:4px}
+.badge.part{background:#e4eefb;color:#1d4f91}
+.row{display:flex;gap:8px;margin-bottom:10px}
+.row>*{flex:1;min-width:0}
+.dates{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-bottom:12px}
+.dates label{margin:0;font-size:14px;min-width:0}
+.pair{grid-template-columns:1fr 1fr;display:grid;gap:8px}
+.entry .acts{grid-template-columns:1fr 1fr}
+.entry .acts.three{grid-template-columns:1.3fr 1fr 1fr}
+.hint{color:var(--muted);font-size:14px;margin:6px 0 0}
+.dock .pair{max-width:528px;margin:0 auto}
+.dock .pair button{font-size:17px}
+input[type=date]{font-size:16px}
+#seg{grid-auto-flow:row;grid-template-columns:repeat(6,1fr)}
+#seg button{grid-column:span 2}
+#seg button:nth-child(n+4){grid-column:span 3}
+.badges{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;flex:none;max-width:55%}
+.badge.late,.badge.over{background:#fde7e5;color:var(--red)}
+.cust.late{border-color:#e59a94}
+.days{display:flex;align-items:center;gap:10px;margin-top:10px}
+.days input{width:90px!important;flex:none}
+.wide{width:100%;margin-top:10px}
+.month{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;border-top:1px solid var(--line);padding:12px 0;font-variant-numeric:tabular-nums}
+.month b{grid-column:1/-1}
+.month span{min-width:0;overflow-wrap:anywhere}
+input[type=file]{width:100%;font-size:16px;padding:10px 0}
+#paste{height:110px}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <h1>Debt book</h1>
+  <p class="sub">Grocery customer records</p>
+  <div class="alert" id="alert" role="status" hidden></div>
+
+  <div id="home">
+    <div class="total">Total still owed<b id="total">–</b></div>
+    <div class="tiles">
+      <button class="tile un" id="tUn"><b id="nUn">–</b>Customers owing</button>
+      <button class="tile pd" id="tPd"><b id="nPd">–</b>Customers paid up</button>
+    </div>
+    <input type="search" id="q" placeholder="Search name or page number" aria-label="Search name or page number" autocomplete="off">
+    <div class="seg" id="seg">
+      <button data-f="all" aria-pressed="true">All</button>
+      <button data-f="owing" aria-pressed="false">Owing</button>
+      <button data-f="part" aria-pressed="false">Part paid</button>
+      <button data-f="paid" aria-pressed="false">Paid</button>
+      <button data-f="late" aria-pressed="false" id="lateChip">Overdue</button>
+    </div>
+    <select id="sort" aria-label="Sort customers">
+      <option value="new">Newest activity first</option>
+      <option value="old">Oldest activity first</option>
+      <option value="high">Highest balance first</option>
+      <option value="name">Name A to Z</option>
+    </select>
+    <label class="days">Overdue after <input type="text" id="days" inputmode="numeric" maxlength="3" value="30"> days</label>
+    <p class="hint" id="count"></p>
+    <div id="list"><p class="note">Loading your records…</p></div>
+    <button id="monthly" class="wide">Monthly summary</button>
+    <div class="backup">
+      <button id="export" disabled>Export backup (CSV)</button>
+      <p>Your records are only on this phone. Save a backup often and keep a copy somewhere else. The file includes every debt and payment.</p>
+      <button id="restore" class="wide" disabled>Restore from backup</button>
+    </div>
+  </div>
+
+  <div id="detail" hidden>
+    <button id="back">‹ All customers</button>
+    <div class="total" style="margin-top:10px">
+      <div class="top"><span class="name" id="dName"></span><span class="badges" id="dBadges"></span></div>
+      <b id="dBal"></b><span class="hint" id="dSum"></span>
+    </div>
+    <button id="limitBtn" style="width:100%;margin-bottom:8px">Set credit limit</button>
+    <div class="row"><button id="rename">Rename</button><button id="removeCust" class="danger">Delete customer</button></div>
+    <div class="seg" id="hseg">
+      <button data-f="all" aria-pressed="true">All history</button>
+      <button data-f="debt" aria-pressed="false">Debts</button>
+      <button data-f="pay" aria-pressed="false">Payments</button>
+    </div>
+    <div class="dates">
+      <label>From<input type="date" id="from"></label>
+      <label>To<input type="date" id="to"></label>
+    </div>
+    <button id="clearDates" style="width:100%;margin-bottom:12px" hidden>Clear dates</button>
+    <div id="history"></div>
+  </div>
+</div>
+<div class="dock">
+  <button class="primary" id="add" disabled>+ Add Customer / Debt</button>
+  <div class="pair" id="dockDetail" hidden><button id="addDebt">+ Add debt</button><button class="primary" id="addPay">Record payment</button></div>
+</div>
+
+<div class="overlay" id="formWrap" hidden>
+  <form class="sheet" id="form" novalidate>
+    <h2 id="formTitle"></h2>
+    <div id="nameBox">
+      <label for="fName">Customer name</label>
+      <input type="text" id="fName" maxlength="100" autocomplete="off" autocapitalize="words" list="names">
+      <datalist id="names"></datalist>
+      <p class="hint" id="nameHint"></p>
+    </div>
+    <div id="entryBox">
+      <label for="fAmount" id="amountLabel">Amount (Birr)</label>
+      <input type="text" id="fAmount" inputmode="decimal" autocomplete="off">
+      <button type="button" id="full" style="width:100%;margin-top:8px" hidden></button>
+      <label for="fDate" id="dateLabel">Date</label>
+      <input type="date" id="fDate">
+      <label for="fPage" id="pageLabel">Page number in record book</label>
+      <input type="text" id="fPage" maxlength="20" inputmode="numeric" autocomplete="off">
+    </div>
+    <div id="limitBox">
+      <label for="fLimit">Credit limit (Birr)</label>
+      <input type="text" id="fLimit" inputmode="decimal" autocomplete="off">
+      <p class="hint">Leave empty for no limit.</p>
+    </div>
+    <p class="err" id="limitWarn" role="alert"></p>
+    <p class="err" id="fErr" role="alert"></p>
+    <div class="two end">
+      <button type="button" id="cancel">Cancel</button>
+      <button type="submit" class="primary" id="save">Save</button>
+    </div>
+  </form>
+</div>
+
+<div class="overlay" id="delWrap" hidden>
+  <div class="sheet" role="alertdialog" aria-labelledby="delTitle">
+    <h2 id="delTitle"></h2>
+    <p id="delText"></p>
+    <div class="two end">
+      <button id="delNo">Keep it</button>
+      <button id="delYes" class="danger">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="csvWrap" hidden>
+  <div class="sheet">
+    <h2>Copy your backup</h2>
+    <p>The file could not be shared here. Copy this text and paste it into Notes or a message to yourself.</p>
+    <textarea id="csvText" readonly aria-label="CSV backup text"></textarea>
+    <div class="two end"><button id="csvClose">Close</button><button id="csvCopy" class="primary">Copy</button></div>
+  </div>
+</div>
+<div class="overlay" id="monthWrap" hidden>
+  <div class="sheet">
+    <h2>Monthly summary</h2>
+    <div id="months"></div>
+    <p class="hint" id="monthNote"></p>
+    <button class="wide" id="monthClose">Close</button>
+  </div>
+</div>
+
+<div class="overlay" id="restoreWrap" hidden>
+  <div class="sheet">
+    <h2>Restore from backup</h2>
+    <p>Adds back anything in the backup that is missing here. It never deletes or changes existing entries.</p>
+    <label for="file">Choose your CSV file</label>
+    <input type="file" id="file" accept=".csv,text/csv,text/plain">
+    <label for="paste">Or paste the backup text</label>
+    <textarea id="paste"></textarea>
+    <p id="preview" role="status"></p>
+    <div class="two end"><button id="restoreNo">Close</button><button class="primary" id="restoreYes" disabled>Restore</button></div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+let prefs=null,days=30,plan=null,overOk=false,col=null,docs=[],customers=[],loaded=false,filter='all',hfilter='all',current=null,form=null,confirmFn=null,toastT;
+
+const key=n=>String(n).trim().replace(/\s+/g,' ').toLocaleLowerCase();
+function today(){const d=new Date(),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+function nice(s){const [y,m,d]=String(s).split('-').map(Number);return M[m-1]?d+' '+M[m-1]+' '+y:String(s)}
+/* amounts are kept as whole cents so sums stay exact */
+function br(c){return (c/100).toLocaleString('en-US',{minimumFractionDigits:c%100?2:0,maximumFractionDigits:2})+' Br'}
+function parseAmount(t){t=t.replace(/[,\s]/g,'');if(!/^\d{1,9}(\.\d{1,2})?$/.test(t))return null;const c=Math.round(Number(t)*100);return c>0?c:null}
+function toast(t){const e=$('toast');e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,3500)}
+function warn(t){$('alert').textContent=t||'';$('alert').hidden=!t}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function press(box,f){for(const b of $(box).children)b.setAttribute('aria-pressed',b.dataset.f===f)}
+
+/* A customer document holds {name, entries:{id:entry}}. Records saved by the
+   first version are single documents {name,date,page,status}; they are shown as
+   debts and move into a customer document only when edited. */
+function build(all){
+  const map=new Map(),taken=new Set();
+  const get=name=>{const k=key(name);if(!map.has(k))map.set(k,{key:k,name,docIds:[],old:[],entries:[]});return map.get(k)};
+  for(const d of all)if(d.data.entries){
+    const c=get(String(d.data.name||''));c.docIds.push(d.id);
+    if(d.data.limit>0)c.limit=Number(d.data.limit);
+    for(const [id,e] of Object.entries(d.data.entries)){
+      taken.add(id);if(e.deleted)continue;
+      c.entries.push({id,docId:d.id,type:e.type==='pay'?'pay':'debt',amount:e.amount==null?null:Number(e.amount),date:String(e.date||''),page:String(e.page||''),settled:!!e.settled,created:Number(e.created)||0});
+    }
+  }
+  for(const d of all)if(!d.data.entries&&!taken.has(d.id)){
+    const x=d.data,c=get(String(x.name||''));c.old.push(d.id);
+    c.entries.push({id:d.id,legacy:true,type:'debt',amount:null,date:String(x.date||''),page:String(x.page||''),settled:x.status==='paid',created:Number(x.created)||0});
+  }
+  for(const c of map.values()){
+    c.entries.sort((a,b)=>a.date.localeCompare(b.date)||a.created-b.created);
+    let since='',bal=0,paidSince=false,debts=0,pays=0,unknown=0;
+    for(const e of c.entries){
+      if(e.type==='pay'){bal-=e.amount;pays+=e.amount;paidSince=true}
+      else if(e.amount!=null){debts+=e.amount;if(!e.settled)bal+=e.amount;else pays+=e.amount}
+      else if(!e.settled)unknown++;
+      if(bal<=0)paidSince=false;
+      /* the overdue clock starts with the first open debt and restarts at each payment */
+      if(bal<=0&&!unknown)since='';else if(!since||e.type==='pay')since=e.date;
+      e.after=bal;
+    }
+    Object.assign(c,{since,balance:bal,debts,pays,unknown,status:bal>0?(paidSince?'part':'owing'):unknown?'owing':'paid',last:c.entries.length?c.entries[c.entries.length-1].date:''});
+  }
+  return [...map.values()].filter(c=>c.entries.length);
+}
+const label=c=>c.status==='part'?'Part paid':c.status==='owing'?'Unpaid':'Paid';
+const badgeClass=c=>'badge'+(c.status==='part'?' part':c.status==='paid'?' paid':'');
+function balText(c){
+  if(c.balance<0)return 'Credit '+br(-c.balance);
+  if(c.unknown)return c.balance?br(c.balance)+' + amount not entered':'Amount not entered';
+  return br(c.balance);
+}
+
+const DAY=86400000;
+const idle=c=>c.status!=='paid'&&c.since?Math.floor((Date.parse(today())-Date.parse(c.since))/DAY):0;
+const late=c=>idle(c)>=days;
+const over=c=>!!c.limit&&c.balance>c.limit;
+function badges(c){
+  const a=[el('span',badgeClass(c),label(c))];
+  if(late(c))a.push(el('span','badge late','Overdue'));
+  if(over(c))a.push(el('span','badge over','Over limit'));
+  return a;
+}
+
+function render(){
+  if(!loaded)return;
+  customers=build(docs);
+  const c=current&&customers.find(x=>x.key===current);
+  if(current&&!c)current=null;
+  $('home').hidden=!!c;$('detail').hidden=!c;$('add').hidden=!!c;$('dockDetail').hidden=!c;
+  if(c)renderDetail(c);else renderHome();
+}
+function renderHome(){
+  const owing=customers.filter(c=>c.status!=='paid');
+  $('total').textContent=br(customers.reduce((s,c)=>s+Math.max(c.balance,0),0));
+  $('nUn').textContent=owing.length;$('nPd').textContent=customers.length-owing.length;
+  const q=key($('q').value),s=$('sort').value;
+  const shown=customers.filter(c=>(filter==='all'||(filter==='owing'?c.status!=='paid':filter==='late'?late(c):c.status===filter))&&(!q||c.key.includes(q)||c.entries.some(e=>key(e.page)===q)));
+  shown.sort((a,b)=>s==='name'?a.name.localeCompare(b.name):s==='high'?b.balance-a.balance:s==='old'?a.last.localeCompare(b.last):b.last.localeCompare(a.last));
+  $('lateChip').textContent='Overdue ('+customers.filter(late).length+')';
+  $('count').textContent=shown.length+(shown.length===1?' customer':' customers');
+  const list=$('list');list.textContent='';
+  if(!shown.length){list.append(el('p','note',customers.length?'No customers match your search or filter.':'No records yet. Tap “Add Customer / Debt” to add the first one.'));return}
+  for(const c of shown){
+    const b=el('button','cust'+(late(c)?' late':'')),top=el('span','top'),tags=el('span','badges');tags.append(...badges(c));
+    top.append(el('span','name',c.name),tags);
+    b.append(top,el('span','money',balText(c)),el('span','hint',(late(c)?'No payment for '+idle(c)+' days':'Last entry '+nice(c.last))+' · tap for history'));
+    b.onclick=()=>{current=c.key;hfilter='all';press('hseg','all');$('from').value=$('to').value='';render();scrollTo(0,0)};
+    list.append(b);
+  }
+}
+function renderDetail(c){
+  $('dName').textContent=c.name;$('dBadges').textContent='';$('dBadges').append(...badges(c));
+  $('limitBtn').textContent=c.limit?'Credit limit: '+br(c.limit)+' (change)':'Set credit limit';
+  $('dBal').textContent=balText(c);
+  $('dSum').textContent='Total debts '+br(c.debts)+' · Total paid '+br(c.pays)+(late(c)?' · No payment for '+idle(c)+' days':'');
+  $('addPay').disabled=c.balance<=0;
+  const from=$('from').value,to=$('to').value;$('clearDates').hidden=!from&&!to;
+  const shown=c.entries.filter(e=>(hfilter==='all'||e.type===hfilter)&&(!from||e.date>=from)&&(!to||e.date<=to)).reverse();
+  const box=$('history');box.textContent='';
+  if(!shown.length)box.append(el('p','note','No entries match this filter.'));
+  for(const e of shown){
+    const pay=e.type==='pay',card=el('div','card entry'),top=el('div','top'),acts=el('div','acts');
+    top.append(el('div','name',(pay?'Paid ':'Debt ')+(e.amount==null?'(amount not entered)':br(e.amount))),el('span','badge'+(pay||e.settled?' paid':''),pay?'Payment':e.settled?'Paid':'Debt'));
+    const meta=[nice(e.date)];if(e.page)meta.push('Book page '+e.page);
+    if(!e.settled||e.amount!=null)meta.push(e.after<0?'Credit after: '+br(-e.after):'Balance after: '+br(e.after));
+    if((e.legacy||e.amount==null)&&!e.settled){acts.className='acts three';const m=el('button','primary','Mark paid');m.onclick=async()=>{m.disabled=true;if(await write(()=>e.legacy?col.doc(e.id).update({status:'paid'}):col.doc(e.docId).update({entries:{[e.id]:{settled:true}}})))toast('Marked paid');else m.disabled=false};acts.append(m)}
+    const ed=el('button','',e.amount==null?'Add amount':'Edit');ed.onclick=()=>openForm(e.type,c,e);
+    const d=el('button','danger','Delete');d.onclick=()=>ask('Delete this entry?',(pay?'Payment':'Debt')+(e.amount==null?'':' of '+br(e.amount))+' on '+nice(e.date)+'. The balance will be recalculated. This cannot be undone.',
+      ()=>e.legacy?col.doc(e.id).delete():col.doc(e.docId).update({entries:{[e.id]:{deleted:true}}}));
+    acts.append(ed,d);
+    card.append(top,el('div','meta',meta.join(' · ')),acts);box.append(card);
+  }
+}
+
+async function write(fn){
+  const slow=setTimeout(()=>warn('Still saving. Check your internet and keep this page open.'),8000);
+  try{await fn();warn('');return true}
+  catch(e){const m=e&&e.code==='quota_exceeded'?'Storage is full. Export a backup before changing anything else.':'Not saved. Check your internet, reload the page and try again.';warn(m);toast(m);return false}
+  finally{clearTimeout(slow)}
+}
+function ask(title,text,fn){$('delTitle').textContent=title;$('delText').textContent=text;confirmFn=fn;$('delYes').disabled=false;$('delWrap').hidden=false}
+
+/* kind: 'debt', 'pay' or 'rename' */
+function openForm(kind,c,e){
+  form={kind,c,e,id:e?e.id:col.doc().id,newDoc:col.doc().id,created:e?e.created:Date.now()};
+  const rename=kind==='rename',pay=kind==='pay',lim=kind==='limit';
+  overOk=false;$('save').textContent='Save';$('limitWarn').textContent='';
+  $('limitBox').hidden=!lim;$('fLimit').value=c&&c.limit?String(c.limit/100):'';
+  $('formTitle').textContent=lim?'Credit limit · '+c.name:rename?'Rename customer':(e?'Edit ':pay?'Record ':'Add ')+(pay?'payment':'debt')+(c?' · '+c.name:'');
+  $('nameBox').hidden=!!c&&!rename;$('entryBox').hidden=rename||lim;
+  $('fName').value=rename?c.name:'';$('nameHint').textContent='';
+  $('names').textContent='';$('names').append(...customers.map(x=>{const o=el('option');o.value=x.name;return o}));
+  $('fAmount').value=e&&e.amount!=null?String(e.amount/100):'';
+  $('fDate').value=e?e.date:today();$('fPage').value=e?e.page:'';
+  $('dateLabel').textContent=pay?'Date of payment':'Date of debt';
+  $('pageLabel').textContent='Page number in record book'+(pay?' (optional)':'');
+  $('full').hidden=!(pay&&!e&&c.balance>0);if(!$('full').hidden)$('full').textContent='Pays in full: '+br(c.balance);
+  $('fErr').textContent='';$('save').disabled=false;$('formWrap').hidden=false;$('formWrap').scrollTop=0;
+}
+function overBy(){
+  if(form.kind!=='debt')return null;
+  const c=form.c||customers.find(x=>x.key===key($('fName').value)),a=parseAmount($('fAmount').value);
+  if(!c||!c.limit||a==null)return null;
+  const e=form.e,now=c.balance+a-(e&&!e.settled&&e.amount!=null?e.amount:0);
+  return now>c.limit&&!(e&&e.settled)?'Over the credit limit of '+br(c.limit)+'. The balance would be '+br(now)+'.':null;
+}
+function checkLimit(){overOk=false;$('save').textContent='Save';$('limitWarn').textContent=overBy()||''}
+$('fAmount').oninput=checkLimit;
+$('fName').oninput=()=>{checkLimit();const c=!form.c&&customers.find(x=>x.key===key($('fName').value));$('nameHint').textContent=c?'Existing customer. This debt is added to their history. Balance now: '+balText(c):''};
+$('full').onclick=()=>$('fAmount').value=String(form.c.balance/100);
+
+$('form').onsubmit=async ev=>{
+  ev.preventDefault();
+  const {kind,e,id}=form,fail=m=>$('fErr').textContent=m;
+  const name=(form.c&&kind!=='rename'?form.c.name:$('fName').value).trim().replace(/\s+/g,' ');
+  if(!name)return fail('Enter the customer name.');
+  let job,next=key(name);
+  if(kind==='limit'){
+    const c=form.c,t=$('fLimit').value.trim(),limit=t?parseAmount(t):0;
+    if(limit==null)return fail('Enter an amount above 0, or leave it empty.');
+    job=()=>c.docIds.length?Promise.all(c.docIds.map(d=>col.doc(d).update({limit}))):col.doc(form.newDoc).set({name:c.name,entries:{},limit});
+  }else if(kind==='rename'){
+    const c=form.c;
+    if(next!==c.key&&customers.some(x=>x.key===next))return fail('Another customer already has this name.');
+    job=()=>Promise.all([...c.docIds,...c.old].map(d=>col.doc(d).update({name})));
+  }else{
+    const amount=parseAmount($('fAmount').value),date=$('fDate').value,page=$('fPage').value.trim();
+    if(amount==null)return fail('Enter an amount above 0, for example 250 or 99.50.');
+    if(!date)return fail('Choose the date.');
+    if(kind==='debt'&&!page)return fail('Enter the record book page number.');
+    const c=form.c||customers.find(x=>x.key===next);
+    if(kind==='pay'){const max=c.balance+(e?e.amount:0);if(amount>max)return fail('Payment is more than the amount owed ('+br(Math.max(max,0))+').')}
+    const warnText=overBy();
+    if(warnText&&!overOk){overOk=true;$('limitWarn').textContent=warnText;$('save').textContent='Save anyway';return fail('')}
+    const entry={type:kind,amount,date,page,created:form.created,settled:!!(e&&e.settled)};
+    const docId=e&&!e.legacy?e.docId:c&&c.docIds[0];
+    job=async()=>{
+      if(docId)await col.doc(docId).update({entries:{[id]:entry}});
+      else await col.doc(form.newDoc).set({name:c?c.name:name,entries:{[id]:entry}});
+      if(e&&e.legacy)await col.doc(e.id).delete();
+    };
+  }
+  $('save').disabled=true;fail('Saving…');
+  const was=current;if(kind==='rename')current=next;
+  if(await write(job)){$('formWrap').hidden=true;if(!form.c)current=next;render();toast('Saved')}
+  else{current=was;$('save').disabled=false;fail('Not saved. Try again.')}
+};
+
+$('add').onclick=()=>openForm('debt');
+const open=()=>customers.find(x=>x.key===current);
+$('addDebt').onclick=()=>openForm('debt',open());
+$('addPay').onclick=()=>openForm('pay',open());
+$('limitBtn').onclick=()=>openForm('limit',open());
+$('rename').onclick=()=>openForm('rename',open());
+$('removeCust').onclick=()=>{const c=open();ask('Delete '+c.name+'?','All '+c.entries.length+' history entries will be deleted. Balance now: '+balText(c)+'. This cannot be undone.',()=>Promise.all([...c.docIds,...c.old].map(d=>col.doc(d).delete())))};
+$('cancel').onclick=()=>$('formWrap').hidden=true;
+$('delNo').onclick=()=>$('delWrap').hidden=true;
+$('delYes').onclick=async()=>{$('delYes').disabled=true;const ok=await write(confirmFn);$('delWrap').hidden=true;if(ok)toast('Deleted')};
+$('back').onclick=()=>{current=null;render()};
+function setFilter(f){filter=f;press('seg',f);render()}
+$('seg').onclick=e=>{if(e.target.dataset.f)setFilter(e.target.dataset.f)};
+$('hseg').onclick=e=>{if(e.target.dataset.f){hfilter=e.target.dataset.f;press('hseg',hfilter);render()}};
+$('tUn').onclick=()=>setFilter('owing');
+$('tPd').onclick=()=>setFilter('paid');
+$('q').oninput=$('sort').onchange=$('from').onchange=$('to').onchange=render;
+$('days').onchange=async()=>{
+  const n=Number($('days').value);
+  if(!Number.isInteger(n)||n<1){$('days').value=days;return toast('Enter a number of days, 1 or more')}
+  days=n;render();
+  if(prefs&&await write(()=>prefs.set({days:n})))toast('Overdue period saved');
+};
+$('monthly').onclick=()=>{
+  const m=new Map();let missing=0;
+  for(const c of customers)for(const e of c.entries){
+    if(e.amount==null){missing++;continue}
+    const k=e.date.slice(0,7),v=m.get(k)||{given:0,got:0};m.set(k,v);
+    if(e.type==='pay')v.got+=e.amount;else v.given+=e.amount;
+  }
+  const box=$('months');box.textContent='';
+  for(const [k,v] of [...m].sort((a,b)=>b[0].localeCompare(a[0]))){
+    const d=el('div','month'),[y,mo]=k.split('-');
+    d.append(el('b','',(M[mo-1]||mo)+' '+y),el('span','','Credit given: '+br(v.given)),el('span','','Collected: '+br(v.got)));box.append(d);
+  }
+  if(!m.size)box.append(el('p','note','No amounts recorded yet.'));
+  $('monthNote').textContent='Collected counts recorded payments.'+(missing?' Entries without an amount are left out: '+missing+'.':'');
+  $('monthWrap').hidden=false;
+};
+$('monthClose').onclick=()=>$('monthWrap').hidden=true;
+
+function parseCSV(t){
+  const rows=[];let row=[],v='',q=false;t=t.replace(/^\ufeff/,'');
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch!=='"')v+=ch;else if(t[i+1]==='"'){v+='"';i++}else q=false}
+    else if(ch==='"')q=true;
+    else if(ch===','){row.push(v);v=''}
+    else if(ch==='\n'){row.push(v);rows.push(row);row=[];v=''}
+    else if(ch!=='\r')v+=ch}
+  if(v||row.length){row.push(v);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+const sig=(n,e)=>[key(n),e.type,e.date,e.amount,e.page].join('|');
+/* work out which backup rows are missing here */
+function makePlan(text){
+  const rows=parseCSV(text);if(rows.length<2)return null;
+  const head=rows[0].map(h=>h.trim().toLowerCase()),at=n=>head.indexOf(n);
+  const iN=at('customer name'),iT=at('type'),iD=head.findIndex(h=>h==='date'||h==='date of debt'),iA=at('amount (birr)'),iP=at('page number'),iB=at('balance after (birr)'),iS=at('status')>=0?at('status'):at('payment status'),iL=at('credit limit (birr)'),iI=at('entry id'),iX=at('settled');
+  if(iN<0||iD<0)return null;
+  const ids=new Set(),have=new Map(),prev=new Map();
+  for(const c of customers)for(const e of c.entries){ids.add(e.id);const k=sig(c.name,e);have.set(k,(have.get(k)||0)+1)}
+  const p={add:[],limits:new Map(),same:0,bad:0};
+  for(const r of rows.slice(1)){
+    const get=i=>i<0?'':String(r[i]||'').trim().replace(/^'(?=[=+\-@])/,'');
+    const name=get(iN).replace(/\s+/g,' '),date=get(iD),type=get(iT).toLowerCase()==='payment'?'pay':'debt',raw=get(iA),amount=raw?parseAmount(raw):null;
+    if(!name||!/^\d{4}-\d{2}-\d{2}$/.test(date)||(raw&&amount==null)||(type==='pay'&&amount==null)){p.bad++;continue}
+    const e={type,amount,date,page:get(iP),settled:false};
+    const k=key(name),before=prev.get(k)||0,after=Math.round(Number(get(iB))*100)||0;prev.set(k,after);
+    if(type==='debt')e.settled=iX>=0?get(iX).toLowerCase()==='yes':get(iS).toLowerCase()==='paid'&&(amount==null||iB<0||after===before);
+    const limit=parseAmount(get(iL));if(limit)p.limits.set(k,limit);
+    let id=get(iI);if(!/^[A-Za-z0-9_-]{1,80}$/.test(id))id='';
+    if(id){if(ids.has(id)){p.same++;continue}ids.add(id)}
+    else{const s=sig(name,e);if(have.get(s)){have.set(s,have.get(s)-1);p.same++;continue}id=col.doc().id}
+    p.add.push({name,id,e});
+  }
+  return p;
+}
+function preview(text){
+  plan=text.trim()?makePlan(text):null;
+  const names=plan?new Set(plan.add.map(x=>key(x.name))).size:0;
+  $('preview').textContent=!text.trim()?'':!plan?'This does not look like a backup from this debt book.':
+    'Entries to add: '+plan.add.length+' (customers: '+names+'). Already here: '+plan.same+'.'+(plan.bad?' Rows that could not be read: '+plan.bad+'.':'');
+  $('restoreYes').disabled=!plan||!plan.add.length;
+}
+$('restore').onclick=()=>{plan=null;$('file').value=$('paste').value='';$('preview').textContent='';$('restoreYes').disabled=true;$('restoreWrap').hidden=false};
+$('file').onchange=async()=>{const f=$('file').files[0];if(f){const r=new FileReader();r.onload=()=>preview(String(r.result));r.readAsText(f)}};
+$('paste').oninput=()=>preview($('paste').value);
+$('restoreNo').onclick=()=>$('restoreWrap').hidden=true;
+$('restoreYes').onclick=async()=>{
+  $('restoreYes').disabled=true;$('preview').textContent='Restoring…';
+  const p=plan,batches=new Map();
+  for(const x of p.add){
+    const held=docs.find(d=>d.data.entries&&d.data.entries[x.id]),c=customers.find(c=>c.key===key(x.name));
+    const doc=held?held.id:c&&c.docIds[0],k=doc||'new:'+key(x.name);
+    if(!batches.has(k))batches.set(k,{doc,name:c?c.name:x.name,limit:c&&c.limit||p.limits.get(key(x.name))||0,entries:{}});
+    batches.get(k).entries[x.id]={...x.e,created:Date.now()+Object.keys(batches.get(k).entries).length,deleted:false};
+  }
+  const ok=await write(async()=>{for(const b of batches.values()){
+    if(b.doc)await col.doc(b.doc).update({entries:b.entries,limit:b.limit});
+    else await col.doc().set({name:b.name,entries:b.entries,limit:b.limit});
+  }});
+  if(ok){$('restoreWrap').hidden=true;toast('Restored entries: '+p.add.length)}
+  else $('preview').textContent='Restore did not finish. Run it again; entries already restored will not be doubled.';
+};
+$('clearDates').onclick=()=>{$('from').value=$('to').value='';render()};
+
+function cell(v){v=String(v);if(/^[=+\-@\t\r]/.test(v)&&!/^-\d+(\.\d+)?$/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'}
+function csv(){
+  const rows=[['Customer name','Type','Date','Amount (Birr)','Page number','Balance after (Birr)','Status','Credit limit (Birr)','Entry ID','Settled']];
+  for(const c of [...customers].sort((a,b)=>a.name.localeCompare(b.name)))
+    for(const e of c.entries)rows.push([c.name,e.type==='pay'?'Payment':'Debt',e.date,e.amount==null?'':e.amount/100,e.page,e.after/100,e.type==='pay'?'':e.settled||c.status==='paid'?'Paid':'Open',c.limit?c.limit/100:'',e.id,e.settled?'yes':'no']);
+  return '\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
+}
+$('export').onclick=async()=>{
+  const data=csv(),name='debt-backup-'+today()+'.csv';
+  const fallback=()=>{$('csvText').value=data.slice(1);$('csvWrap').hidden=false};
+  try{
+    const file=new File([data],name,{type:'text/csv'});
+    if(!navigator.canShare||!navigator.canShare({files:[file]}))return fallback();
+    await navigator.share({files:[file]});toast('Backup shared');
+  }catch(e){if(!e||e.name!=='AbortError')fallback()}
+};
+$('csvClose').onclick=()=>$('csvWrap').hidden=true;
+$('csvCopy').onclick=()=>navigator.clipboard.writeText($('csvText').value).then(()=>toast('Copied'),()=>{$('csvText').select();toast('Press and hold the text, then tap Copy')});
+
+const STORE='grocery-debt-book';
+function read(){
+  const raw=localStorage.getItem(STORE);
+  if(!raw)return{docs:{},prefs:{}};
+  const d=JSON.parse(raw);
+  if(!d||!d.docs)throw new Error('unreadable');
+  return d;
+}
+function merge(a,b){
+  const o=Object.assign({},a);
+  for(const k in b)o[k]=b[k]&&typeof b[k]==='object'?merge(o[k]||{},b[k]):b[k];
+  return o;
+}
+function refresh(){
+  const d=read();
+  docs=Object.keys(d.docs).map(id=>({id,data:d.docs[id]}));
+  if(d.prefs.days>0){days=d.prefs.days;$('days').value=days}
+  render();
+}
+async function change(fn){
+  const d=read();fn(d);
+  try{localStorage.setItem(STORE,JSON.stringify(d))}
+  catch(e){const x=new Error('full');x.code='quota_exceeded';throw x}
+  refresh();
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+col={doc:id=>{id=id||newId();return{id,
+  set:v=>change(d=>{d.docs[id]=v}),
+  update:v=>change(d=>{if(!d.docs[id])throw new Error('missing');d.docs[id]=merge(d.docs[id],v)}),
+  delete:()=>change(d=>{delete d.docs[id]})}}};
+prefs={set:v=>change(d=>{d.prefs=v})};
+try{
+  loaded=true;refresh();
+  $('add').disabled=$('export').disabled=$('restore').disabled=false;
+  window.addEventListener('storage',refresh);
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+}catch(e){
+  loaded=false;$('list').textContent='';
+  warn('The saved records cannot be opened. Do not clear your browser data. Turn off private or Incognito browsing and reload the page.');
+}
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+</body>
+</html>
